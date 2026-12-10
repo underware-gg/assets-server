@@ -10,6 +10,7 @@ import { generate_salt } from "@/app/api/controller/salt";
 import { getConfig } from "@/pistols/config";
 // import { constants } from "@underware/pistols-sdk/pistols/gen";
 import { _returnError } from "@/app/api/_error";
+import { parseBigIntId } from "@/utils/params";
 
 //
 // reveal last player's moves in a duel
@@ -17,8 +18,8 @@ import { _returnError } from "@/app/api/_error";
 // duel must be revelaed by one player at least
 //
 // examples: Reveal duel 1313
-// http://assets.underware.gg/pistols/reveal/1313
-// http://assets.underware.gg/pistols/reveal/1313?chain_id=SN_SEPOLIA
+// http://assets.underware.gg/api/pistols/reveal/1313
+// http://assets.underware.gg/api/pistols/reveal/1313?chain_id=SN_SEPOLIA
 //
 
 export type PistolsRevealSlugs = {
@@ -46,7 +47,10 @@ export async function GET(
   // url params
   const searchParams = request.nextUrl.searchParams
   // all params
-  const duelId: bigint = BigInt(duel_id);
+  const duelId: bigint | null = parseBigIntId(duel_id);
+  if (duelId === null) {
+    return _returnError(`Invalid duel_id [${duel_id}]`);
+  }
   const chainId: ChainId = (searchParams.get('chain_id') as ChainId || ChainId.SN_MAIN);
   const networkId: NetworkId = (chainId == ChainId.SN_SEPOLIA ? NetworkId.SEPOLIA : NetworkId.MAINNET);
   console.log(`[pistols/reveal] params:`, duelId, chainId)
@@ -54,7 +58,13 @@ export async function GET(
   //
   // 1. validate Challenge state
   const config: DojoNetworkConfig = getConfig(chainId);
-  const ch: ChallengeRevealResponse | null = await getChallengeReveal(config, duelId);
+  let ch: ChallengeRevealResponse | null;
+  try {
+    ch = await getChallengeReveal(config, duelId);
+  } catch (error) {
+    console.error(`[pistols/reveal] getChallengeReveal() error:`, duelId, error);
+    return _returnError(`Duel [${duelId}] query error`, error as Error);
+  }
   // console.log(`[pistols/reveal] duel:`, ch)
   if (!ch) {
     return _returnError(`Duel [${duelId}] not found`);
