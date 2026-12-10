@@ -17,9 +17,13 @@ Package manager is **pnpm**.
 pnpm dev     # next dev --turbopack
 pnpm build
 pnpm lint    # next lint
+pnpm test                                   # vitest run (all tests)
+pnpm test tests/api/reveal.test.ts          # one file
+pnpm test -t "production URL"               # tests matching a name
+pnpm test:coverage
 ```
 
-There is no test suite.
+Tests live in `tests/` (mirroring `src/`) and call route handlers directly with `NextRequest` (helpers in `tests/helpers.ts`). `tests/setup.ts` stubs `fetch` to throw, so any test touching the network must stub it, and sets a fake `SALT_PRIVATE_KEY`. External services (Cartridge, Discord, Torii, Starknet txs) are mocked with `vi.mock`; the pistols-sdk renderers and hashing run for real. Gotcha: `beforeEach(() => mock.mockReset())` returns the mock, which Vitest runs as a teardown. Use a block body.
 
 ## Architecture
 
@@ -43,7 +47,8 @@ Changing `SALT_PRIVATE_KEY` or the typed-message shapes breaks the reveal of eve
 ### Route conventions
 - Dynamic route params are `Promise`s (`{ params }: { params: Promise<...> }`, then `await params`).
 - Errors go through `_returnError()` in `src/app/api/_error.ts`, which returns a 400 JSON response with CORS. Success responses set `Access-Control-Allow-Origin: *` themselves, and JSON routes export an `OPTIONS` handler. `vercel.json` also adds CORS headers to `/api/*`.
-- Token image routes (`/api/pistols/duel_token/[id]/image`, `/api/pistols/duelist_token/[id]/image`) take every render prop as a query param and return SVG from the SDK's `renderSvg`. Missing usernames are resolved through `src/utils/controller_lookup.ts` (SDK `CHARACTER_NAMES` first, then Cartridge `lookupAddresses`).
+- Token image routes (`/api/pistols/duel_token/[id]/image`, `/api/pistols/duelist_token/[id]/image`) are thin wrappers over `src/pistols/tokens.ts`, which must always return an SVG: params are sanitized (enums validated against SDK `constants`, accepting `Enum::Value`; addresses validated; the duelist username escaped because the SDK does not), the username lookup (`src/utils/controller_lookup.ts`: SDK `CHARACTER_NAMES`, then Cartridge `lookupAddresses` with a timeout) never throws and falls back to `"Unknown"`, and a renderer failure retries with safe props, then a static placeholder. Only a non-numeric id returns 400.
+- Parse slugs and query params with `src/utils/params.ts` (`parseBigIntId`, `parseIntParam`, `isDiscordSnowflake`, `parseJsonParam`) rather than raw `BigInt` or `JSON.parse`, so bad input returns 400 instead of 500.
 - Asset paths that moved stay reachable through permanent redirects in `next.config.ts`. Add one there when relocating a file in `public/` that is already referenced on-chain or by clients.
 
 ### Environment variables
