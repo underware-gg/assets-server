@@ -1,7 +1,7 @@
 import { BigNumberish } from 'starknet'
 import { duelist_token, duel_token } from '@underware/pistols-sdk/pistols/tokens'
 import { constants } from '@underware/pistols-sdk/pistols/gen'
-import { getControllerUsername } from '@/utils/controller_lookup'
+import { lookupControllerUsername } from '@/utils/controller_lookup'
 import { parseIntParam } from '@/utils/params'
 
 //
@@ -10,13 +10,37 @@ import { parseIntParam } from '@/utils/params'
 // - username lookup never throws (falls back to UNKNOWN_USERNAME)
 // - if the SDK renderer throws, retry with safe defaults, then a static placeholder
 //
+// Caching: token URLs carry all the token state in the query string, so a URL's
+// image only changes if the username changes (rare) or a deploy updates the art
+// (Vercel's CDN cache is per deployment). Successful renders are cached long;
+// degraded renders (username lookup failed, renderer fallback) are cached briefly
+// so they recover soon after the upstream issue is fixed.
+//
 
 export const UNKNOWN_USERNAME = 'Unknown';
 
-export const SVG_HEADERS = {
-  'Content-Type': 'image/svg+xml',
-  'Cache-Control': 'public, max-age=0, must-revalidate',
+export type TokenRender = {
+  svg: string,
+  // true if the image is not the final one (lookup failed or renderer fallback)
+  degraded: boolean,
+}
+
+export const CACHE_CONTROL = {
+  // browser: 1 day, then serve stale up to 7 days while revalidating
+  ok: 'public, max-age=86400, stale-while-revalidate=604800',
+  // Vercel CDN: 30 days (purged by each new deployment)
+  ok_cdn: 'public, max-age=2592000, stale-while-revalidate=86400',
+  degraded: 'public, max-age=60',
+  degraded_cdn: 'public, max-age=300',
 } as const;
+
+export function tokenHeaders(degraded: boolean): Record<string, string> {
+  return {
+    'Content-Type': 'image/svg+xml',
+    'Cache-Control': degraded ? CACHE_CONTROL.degraded : CACHE_CONTROL.ok,
+    'CDN-Cache-Control': degraded ? CACHE_CONTROL.degraded_cdn : CACHE_CONTROL.ok_cdn,
+  };
+}
 
 //--------------------------------
 // sanitizers
@@ -69,18 +93,18 @@ async function _renderShielded<P>(
   props: P,
   safeProps: P,
   fallbackTitle: string,
-): Promise<string> {
+): Promise<TokenRender> {
   try {
-    return await render(props);
+    return { svg: await render(props), degraded: false };
   } catch (error) {
     console.error(`[${label}] render failed, retrying with safe props:`, error);
   }
   try {
-    return await render(safeProps);
+    return { svg: await render(safeProps), degraded: true };
   } catch (error) {
     console.error(`[${label}] safe render failed, using fallback:`, error);
   }
-  return renderFallbackSvg(fallbackTitle);
+  return { svg: renderFallbackSvg(fallbackTitle), degraded: true };
 }
 
 //--------------------------------
@@ -110,23 +134,26 @@ export function buildDuelistProps(duelistId: bigint, searchParams: URLSearchPara
   };
 }
 
-export async function resolveDuelistUsername(props: duelist_token.DuelistSvgProps): Promise<string> {
+export async function resolveDuelistUsername(props: duelist_token.DuelistSvgProps): Promise<{ username: string, failed: boolean }> {
   let username = props.username;
+  let failed = false;
   if (!username && !isZeroAddress(props.owner)) {
-    username = await getControllerUsername(props.owner);
+    ({ username, failed } = await lookupControllerUsername(props.owner));
   }
   // the SDK does not escape the duelist username
-  return escapeXml(username || UNKNOWN_USERNAME);
+  return { username: escapeXml(username || UNKNOWN_USERNAME), failed };
 }
 
-export async function renderDuelistToken(duelistId: bigint, searchParams: URLSearchParams): Promise<string> {
+export async function renderDuelistToken(duelistId: bigint, searchParams: URLSearchParams): Promise<TokenRender> {
   const props = buildDuelistProps(duelistId, searchParams);
-  props.username = await resolveDuelistUsername(props);
+  const { username, failed } = await resolveDuelistUsername(props);
+  props.username = username;
   const safeProps: duelist_token.DuelistSvgProps = {
     ...buildDuelistProps(duelistId, new URLSearchParams()),
-    username: props.username,
+    username,
   };
-  return _renderShielded('duelist_token', duelist_token.renderSvg, props, safeProps, `Duelist #${duelistId}`);
+  const result = await _renderShielded('duelist_token', duelist_token.renderSvg, props, safeProps, `Duelist #${duelistId}`);
+  return { svg: result.svg, degraded: result.degraded || failed };
 }
 
 //--------------------------------
@@ -155,17 +182,20 @@ export function buildDuelProps(duelId: bigint, searchParams: URLSearchParams): d
 // duel usernames are escaped by the SDK.
 // with no address (e.g. open challenge), leave empty so the SDK shows the profile name;
 // with an address that can't be resolved, show UNKNOWN_USERNAME.
-async function _resolveDuelUsername(username: string, address: BigNumberish): Promise<string> {
-  if (username || isZeroAddress(address)) return username;
-  return (await getControllerUsername(address)) || UNKNOWN_USERNAME;
+async function _resolveDuelUsername(username: string, address: BigNumberish): Promise<{ username: string, failed: boolean }> {
+  if (username || isZeroAddress(address)) return { username, failed: false };
+  const lookup = await lookupControllerUsername(address);
+  return { username: lookup.username || UNKNOWN_USERNAME, failed: lookup.failed };
 }
 
-export async function renderDuelToken(duelId: bigint, searchParams: URLSearchParams): Promise<string> {
+export async function renderDuelToken(duelId: bigint, searchParams: URLSearchParams): Promise<TokenRender> {
   const props = buildDuelProps(duelId, searchParams);
-  const [username_a, username_b] = await Promise.all([
+  const [a, b] = await Promise.all([
     _resolveDuelUsername(props.username_a, props.address_a),
     _resolveDuelUsername(props.username_b, props.address_b),
   ]);
+  const username_a = a.username;
+  const username_b = b.username;
   props.username_a = username_a;
   props.username_b = username_b;
   const safeProps: duel_token.DuelSvgProps = {
@@ -173,5 +203,6 @@ export async function renderDuelToken(duelId: bigint, searchParams: URLSearchPar
     username_a,
     username_b,
   };
-  return _renderShielded('duel_token', duel_token.renderSvg, props, safeProps, `Duel #${duelId}`);
+  const result = await _renderShielded('duel_token', duel_token.renderSvg, props, safeProps, `Duel #${duelId}`);
+  return { svg: result.svg, degraded: result.degraded || a.failed || b.failed };
 }

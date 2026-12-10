@@ -12,6 +12,7 @@ import {
   renderFallbackSvg,
   sanitizeAddress,
   sanitizeEnum,
+  tokenHeaders,
 } from '@/pistols/tokens'
 import { ADDRESS_A, ADDRESS_B, expectValidSvg } from '../helpers'
 
@@ -111,7 +112,7 @@ describe('buildDuelistProps', () => {
 describe('renderDuelistToken', () => {
   it('renders the production token when Cartridge is down, as Unknown', async () => {
     mockLookup.mockRejectedValue(new Error('HTTP error! status: 502'))
-    const svg = await renderDuelistToken(5857n, qs({ owner: ADDRESS_B, archetype: 'Villainous', profile_type: 'Genesis', profile_id: 61 }))
+    const { svg } = await renderDuelistToken(5857n, qs({ owner: ADDRESS_B, archetype: 'Villainous', profile_type: 'Genesis', profile_id: 61 }))
     expectValidSvg(svg)
     expect(usernameOf(svg)).toBe(UNKNOWN_USERNAME)
     expect(svg.includes('#5857')).toBe(true)
@@ -119,43 +120,43 @@ describe('renderDuelistToken', () => {
 
   it('shows the resolved Cartridge username', async () => {
     mockLookup.mockResolvedValue(new Map([[ADDRESS_B, 'mataleone']]))
-    const svg = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
+    const { svg } = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
     expect(usernameOf(svg)).toBe('mataleone')
   })
 
   it('uses Unknown without an owner, and does not look it up', async () => {
-    const svg = await renderDuelistToken(1n, new URLSearchParams())
+    const { svg } = await renderDuelistToken(1n, new URLSearchParams())
     expectValidSvg(svg)
     expect(usernameOf(svg)).toBe(UNKNOWN_USERNAME)
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
   it('uses Unknown when the owner has no username', async () => {
-    const svg = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
+    const { svg } = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
     expect(usernameOf(svg)).toBe(UNKNOWN_USERNAME)
   })
 
   it('prefers the username param over lookup', async () => {
-    const svg = await renderDuelistToken(1n, qs({ owner: ADDRESS_B, username: 'Given' }))
+    const { svg } = await renderDuelistToken(1n, qs({ owner: ADDRESS_B, username: 'Given' }))
     expect(usernameOf(svg)).toBe('Given')
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
   it('escapes usernames so the SVG stays valid', async () => {
-    const svg = await renderDuelistToken(1n, qs({ username: `<b>Tom & "Jerry"</b>` }))
+    const { svg } = await renderDuelistToken(1n, qs({ username: `<b>Tom & "Jerry"</b>` }))
     expectValidSvg(svg)
     expect(usernameOf(svg)).toBe('&lt;b&gt;Tom &amp; &quot;Jerry&quot;&lt;/b&gt;')
   })
 
   it('escapes looked-up usernames too', async () => {
     mockLookup.mockResolvedValue(new Map([[ADDRESS_B, 'a&b']]))
-    const svg = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
+    const { svg } = await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))
     expectValidSvg(svg)
     expect(usernameOf(svg)).toBe('a&amp;b')
   })
 
   it('survives every kind of garbage param', async () => {
-    const svg = await renderDuelistToken(1n, qs({
+    const { svg } = await renderDuelistToken(1n, qs({
       owner: 'garbage', archetype: '<script>', profile_type: 'Nope', profile_id: -5,
       total_duels: 0, total_wins: 3, fame: 'NaN', lives: 'x', duel_id: 'abc', honour: '-1',
     }))
@@ -163,7 +164,7 @@ describe('renderDuelistToken', () => {
   })
 
   it('renders a huge duelist id', async () => {
-    expectValidSvg(await renderDuelistToken(2n ** 128n, new URLSearchParams()))
+    expectValidSvg((await renderDuelistToken(2n ** 128n, new URLSearchParams())).svg)
   })
 
   describe('every archetype x profile type', () => {
@@ -172,7 +173,7 @@ describe('renderDuelistToken', () => {
     it.each(archetypes.flatMap((a) => profileTypes.map((p) => [a, p])))('%s / %s', async (archetype, profile_type) => {
       for (const profile_id of [0, 1, 999]) {
         for (const lives of [0, 1]) {
-          const svg = await renderDuelistToken(7n, qs({
+          const { svg } = await renderDuelistToken(7n, qs({
             owner: ADDRESS_A, username: 'x', archetype, profile_type, profile_id, lives, fame: 1500,
             duel_id: lives, is_memorized: lives === 0, total_duels: 3, total_wins: 1, total_losses: 1, total_draws: 1, honour: 75,
           }))
@@ -217,7 +218,7 @@ describe('renderDuelToken', () => {
 
   it('renders the production token when Cartridge is down, as Unknown', async () => {
     mockLookup.mockRejectedValue(new Error('HTTP error! status: 502'))
-    const svg = await renderDuelToken(9415n, qs(PROD))
+    const { svg } = await renderDuelToken(9415n, qs(PROD))
     expectValidSvg(svg)
     expect(svg.includes('RANKED DUEL')).toBe(true)
     expect(svg.includes('SEASON 12')).toBe(true)
@@ -226,27 +227,27 @@ describe('renderDuelToken', () => {
 
   it('shows resolved usernames, looked up in parallel', async () => {
     mockLookup.mockImplementation(async ([address]) => new Map([[address, address === ADDRESS_A ? 'alice' : 'bob']]))
-    const svg = await renderDuelToken(9415n, qs(PROD))
+    const { svg } = await renderDuelToken(9415n, qs(PROD))
     expect(svg.includes('BOB')).toBe(true)
     expect(svg.includes('Defeated alice in mortal combat')).toBe(true)
     expect(mockLookup).toHaveBeenCalledTimes(2)
   })
 
   it('without addresses (open challenge), keeps the SDK profile-name fallback', async () => {
-    const svg = await renderDuelToken(1n, qs({ state: 'Awaiting', profile_type_a: 'Genesis', profile_id_a: 1 }))
+    const { svg } = await renderDuelToken(1n, qs({ state: 'Awaiting', profile_type_a: 'Genesis', profile_id_a: 1 }))
     expectValidSvg(svg)
     expect(svg.includes('AWAITING DUEL')).toBe(true)
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
   it('escapes message and usernames', async () => {
-    const svg = await renderDuelToken(1n, qs({ message: '</text><script>alert(1)</script> & co', username_a: '<a>', username_b: 'b&b', state: 'Resolved', winner: 1 }))
+    const { svg } = await renderDuelToken(1n, qs({ message: '</text><script>alert(1)</script> & co', username_a: '<a>', username_b: 'b&b', state: 'Resolved', winner: 1 }))
     expectValidSvg(svg)
     expect(svg.includes('<script>')).toBe(false)
   })
 
   it('survives every kind of garbage param', async () => {
-    const svg = await renderDuelToken(1n, qs({
+    const { svg } = await renderDuelToken(1n, qs({
       duel_type: '<x>', premise: '"&', state: 'zzz', winner: 'abc', season_id: '-1',
       profile_type_a: 'Nope', profile_id_a: -1, address_a: 'nope', address_b: '0xZZ',
     }))
@@ -259,16 +260,71 @@ describe('renderDuelToken', () => {
       for (const winner of [0, 1, 2, 3]) {
         for (const duel_type of Object.values(constants.DuelType)) {
           const premise = Object.values(constants.Premise)[(winner + duel_type.length) % Object.values(constants.Premise).length]
-          const svg = await renderDuelToken(3n, qs({ state, winner, duel_type, premise, username_a: 'a', username_b: 'b', message: 'hi' }))
+          const { svg } = await renderDuelToken(3n, qs({ state, winner, duel_type, premise, username_a: 'a', username_b: 'b', message: 'hi' }))
           expectValidSvg(svg)
         }
       }
     })
     it.each(Object.values(constants.Premise))('premise %s', async (premise) => {
-      expectValidSvg(await renderDuelToken(3n, qs({ premise, state: 'InProgress' })))
+      expectValidSvg((await renderDuelToken(3n, qs({ premise, state: 'InProgress' }))).svg)
     })
     it.each(Object.values(constants.DuelistProfile))('profile type %s', async (profile_type_a) => {
-      expectValidSvg(await renderDuelToken(3n, qs({ profile_type_a, profile_type_b: profile_type_a, profile_id_a: 1, profile_id_b: 999 })))
+      expectValidSvg((await renderDuelToken(3n, qs({ profile_type_a, profile_type_b: profile_type_a, profile_id_a: 1, profile_id_b: 999 }))).svg)
     })
+  })
+})
+
+//--------------------------------
+// caching
+//
+describe('degraded flag (drives cache headers)', () => {
+  it('duelist: ok when the username resolves, or there is no owner, or it is given', async () => {
+    mockLookup.mockResolvedValue(new Map([[ADDRESS_B, 'player']]))
+    expect((await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))).degraded).toBe(false)
+    expect((await renderDuelistToken(1n, new URLSearchParams())).degraded).toBe(false)
+    mockLookup.mockRejectedValue(new Error('502'))
+    expect((await renderDuelistToken(1n, qs({ owner: ADDRESS_B, username: 'given' }))).degraded).toBe(false)
+  })
+
+  it('duelist: ok when the owner simply has no username', async () => {
+    mockLookup.mockResolvedValue(new Map())
+    expect((await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))).degraded).toBe(false)
+  })
+
+  it('duelist: degraded when the lookup fails', async () => {
+    mockLookup.mockRejectedValue(new Error('502'))
+    expect((await renderDuelistToken(1n, qs({ owner: ADDRESS_B }))).degraded).toBe(true)
+  })
+
+  it('duel: degraded if either lookup fails', async () => {
+    mockLookup.mockImplementation(async ([a]) => {
+      if (a === ADDRESS_B) throw new Error('502')
+      return new Map([[a, 'alice']])
+    })
+    expect((await renderDuelToken(1n, qs({ address_a: ADDRESS_A }))).degraded).toBe(false)
+    expect((await renderDuelToken(1n, qs({ address_a: ADDRESS_A, address_b: ADDRESS_B }))).degraded).toBe(true)
+  })
+})
+
+describe('tokenHeaders', () => {
+  it('caches successful renders long, in browser and CDN', () => {
+    const headers = tokenHeaders(false)
+    expect(headers['Content-Type']).toBe('image/svg+xml')
+    expect(headers['Cache-Control']).toMatch(/max-age=86400/)
+    expect(headers['CDN-Cache-Control']).toMatch(/max-age=2592000/)
+  })
+
+  it('caches degraded renders briefly', () => {
+    const headers = tokenHeaders(true)
+    expect(headers['Cache-Control']).toBe('public, max-age=60')
+    expect(headers['CDN-Cache-Control']).toBe('public, max-age=300')
+  })
+
+  it('never disables caching', () => {
+    for (const degraded of [true, false]) {
+      for (const value of Object.values(tokenHeaders(degraded))) {
+        expect(value).not.toMatch(/max-age=0\b|no-store|no-cache|private/)
+      }
+    }
   })
 })

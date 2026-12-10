@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // On-chain token_uri builds image URLs as `.../image/?params`.
+  // Serve them directly instead of a 308 redirect to `.../image?params`.
+  skipTrailingSlashRedirect: true,
   async redirects() {
     return [
       {

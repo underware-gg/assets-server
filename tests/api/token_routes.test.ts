@@ -13,7 +13,8 @@ const cartridgeUp = () => mockLookup.mockImplementation(async ([a]) => new Map([
 async function expectSvgResponse(response: Response) {
   expect(response.status).toBe(200)
   expect(response.headers.get('Content-Type')).toBe('image/svg+xml')
-  expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate')
+  expect(response.headers.get('Cache-Control')).toMatch(/^public, max-age=\d+/)
+  expect(response.headers.get('CDN-Cache-Control')).toMatch(/^public, max-age=\d+/)
   const svg = await response.text()
   expectValidSvg(svg)
   return svg
@@ -78,5 +79,25 @@ describe('GET /api/pistols/duel_token/[duel_id]/image', () => {
   it.each(['abc', '', '0x', 'NaN'])('returns 400 for invalid id %j', async (duel_id) => {
     const response = await getDuelImage(makeRequest('/x'), makeParams({ duel_id }))
     expect(response.status).toBe(400)
+  })
+})
+
+describe('token cache headers', () => {
+  it('caches resolved tokens long', async () => {
+    cartridgeUp()
+    const response = await getDuelistImage(makeRequest(PROD_DUELIST_URL), makeParams({ duelist_id: '5857' }))
+    expect(response.headers.get('Cache-Control')).toContain('max-age=86400')
+    expect(response.headers.get('CDN-Cache-Control')).toContain('max-age=2592000')
+  })
+
+  it('caches tokens briefly while Cartridge is down', async () => {
+    cartridgeDown()
+    for (const response of [
+      await getDuelistImage(makeRequest(PROD_DUELIST_URL), makeParams({ duelist_id: '5857' })),
+      await getDuelImage(makeRequest(PROD_DUEL_URL), makeParams({ duel_id: '9415' })),
+    ]) {
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=60')
+      expect(response.headers.get('CDN-Cache-Control')).toBe('public, max-age=300')
+    }
   })
 })

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { lookupAddresses } from '@cartridge/controller'
 import { CHARACTER_NAMES } from '@underware/pistols-sdk/pistols/constants'
-import { getControllerUsername } from '@/utils/controller_lookup'
+import { getControllerUsername, lookupControllerUsername } from '@/utils/controller_lookup'
 import { ADDRESS_B } from '../helpers'
 
 vi.mock('@cartridge/controller', () => ({
@@ -55,5 +55,35 @@ describe('getControllerUsername', () => {
   it('never throws on an invalid address', async () => {
     await expect(getControllerUsername('not-an-address')).resolves.toBe('')
     expect(mockLookup).not.toHaveBeenCalled()
+  })
+})
+
+describe('lookupControllerUsername', () => {
+  beforeEach(() => {
+    mockLookup.mockReset()
+  })
+
+  it('reports success, including when there is no username', async () => {
+    mockLookup.mockResolvedValue(new Map([[ADDRESS_B, 'p']]))
+    await expect(lookupControllerUsername(ADDRESS_B)).resolves.toEqual({ username: 'p', failed: false })
+    mockLookup.mockResolvedValue(new Map())
+    await expect(lookupControllerUsername(ADDRESS_B)).resolves.toEqual({ username: '', failed: false })
+  })
+
+  it('reports characters as success', async () => {
+    const [address, name] = Object.entries(CHARACTER_NAMES)[1]
+    await expect(lookupControllerUsername(address)).resolves.toEqual({ username: name, failed: false })
+  })
+
+  it.each([
+    ['HTTP error', () => mockLookup.mockRejectedValue(new Error('502'))],
+    ['timeout', () => mockLookup.mockReturnValue(new Promise(() => {}))],
+  ])('reports failure on %s', async (_, setup) => {
+    setup()
+    await expect(lookupControllerUsername(ADDRESS_B, 50)).resolves.toEqual({ username: '', failed: true })
+  })
+
+  it('reports failure on invalid address', async () => {
+    await expect(lookupControllerUsername('nope')).resolves.toEqual({ username: '', failed: true })
   })
 })

@@ -1,5 +1,5 @@
 import { type NextRequest } from 'next/server'
-import { renderDuelToken, SVG_HEADERS } from '@/pistols/tokens'
+import { renderDuelToken, tokenHeaders } from '@/pistols/tokens'
 import { parseBigIntId } from '@/utils/params'
 import { _returnError } from '@/app/api/_error'
 
@@ -20,6 +20,6 @@ export async function GET(
   if (duelId === null) {
     return _returnError(`Invalid duel_id [${duel_id}]`)
   }
-  const svg = await renderDuelToken(duelId, request.nextUrl.searchParams)
-  return new Response(svg, { status: 200, headers: SVG_HEADERS })
+  const { svg, degraded } = await renderDuelToken(duelId, request.nextUrl.searchParams)
+  return new Response(svg, { status: 200, headers: tokenHeaders(degraded) })
 }
