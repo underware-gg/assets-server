@@ -11,12 +11,12 @@ Underware Assets Server: a Next.js 15 (App Router) app deployed on Vercel at `as
 
 ## Commands
 
-Package manager is **pnpm**.
+Package manager is **pnpm**. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`: pnpm refuses package versions published less than 7 days ago, and fails a frozen install if the lockfile contains one. Pick versions at least 7 days old when upgrading.
 
 ```bash
-pnpm dev     # next dev --turbopack
+pnpm dev     # next dev (Turbopack is the default in Next 16)
 pnpm build
-pnpm lint    # next lint
+pnpm lint    # eslint . (flat config in eslint.config.mjs; `next lint` no longer exists)
 pnpm test                                   # vitest run (all tests)
 pnpm test tests/api/reveal.test.ts          # one file
 pnpm test -t "production URL"               # tests matching a name
@@ -28,7 +28,7 @@ Tests live in `tests/` (mirroring `src/`) and call route handlers directly with 
 ## Architecture
 
 ### Game logic lives in `@underware/pistols-sdk`
-Nearly all game types, constants, network configs, manifests, typed-message helpers, token SVG renderers and Torii SQL helpers come from `@underware/pistols-sdk` (subpaths: `/pistols/config`, `/pistols/gen`, `/pistols/tokens`, `/pistols`, `/starknet`, `/utils`). This repo is mostly glue around it. Bumping the SDK version (`up: pistols-sdk x.y.z` commits) is the usual way game changes reach this server, and the `@dojoengine/core`, `starknet` and `@cartridge/controller` versions must stay compatible with it.
+Nearly all game types, constants, network configs, manifests, typed-message helpers, token SVG renderers and Torii SQL helpers come from `@underware/pistols-sdk` (subpaths: `/pistols/config`, `/pistols/gen`, `/pistols/tokens`, `/pistols`, `/starknet`, `/utils`). This repo is mostly glue around it. Bumping the SDK version (`up: pistols-sdk x.y.z` commits) is the usual way game changes reach this server. The SDK's peer dependencies pin the chain stack, so `starknet` (8.x), `@dojoengine/core` (1.8.0), `@cartridge/controller` (0.10.7) and `@starknet-react/chains` (imported by the SDK at runtime) stay on the SDK's versions until the SDK itself is upgraded (starknet 10 / dojo 2 / `@starknet-start` are planned there first). `tests/compat/` snapshots salts, typed-message hashes, move hashes and exact on-chain calldata: a snapshot diff after an upgrade means client or on-chain incompatibility, so never update those snapshots casually. TypeScript stays on 6.x: `eslint-config-next` needs the TypeScript 6 compiler API.
 
 ### Server-side salt (the central secret)
 `src/app/api/controller/salt.ts` derives a salt as `poseidon(address, messageHash, SALT_PRIVATE_KEY)`. Several flows depend on it being deterministic:
