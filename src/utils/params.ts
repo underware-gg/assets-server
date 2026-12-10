@@ -20,3 +20,19 @@ export function parseIntParam(value: string | null | undefined, defaultValue: nu
   const n = parseInt(value);
   return Number.isFinite(n) ? n : defaultValue;
 }
+
+// Discord ids are snowflakes (unsigned 64-bit integers as decimal strings)
+export function isDiscordSnowflake(value: string | null | undefined): boolean {
+  return !!value && /^[0-9]{1,20}$/.test(value);
+}
+
+// parses a JSON object param; returns null if missing or invalid
+export function parseJsonParam<T extends object>(value: string | null | undefined): T | null {
+  if (!value) return null;
+  try {
+    const result = JSON.parse(value);
+    return (result && typeof result === 'object' && !Array.isArray(result)) ? result as T : null;
+  } catch {
+    return null;
+  }
+}

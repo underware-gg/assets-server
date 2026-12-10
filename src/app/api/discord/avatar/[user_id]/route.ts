@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { _returnError } from "@/app/api/_error";
+import { isDiscordSnowflake } from "@/utils/params";
 
 export type DiscordUserSlugs = {
   user_id: string,
@@ -11,6 +12,9 @@ export async function GET(
 ) {
   // route slug
   const { user_id } = await params;
+  if (!isDiscordSnowflake(user_id)) {
+    return _returnError(`Invalid user_id`);
+  }
   // console.log(`[discord/avatar] user_id:`, user_id);
 
   //--------------------------------------

@@ -8,6 +8,7 @@ import { constants } from "@underware/pistols-sdk/pistols/gen";
 import { emit_player_social_link } from "@/pistols/contractCalls";
 import { generate_salt } from "@/app/api/controller/salt";
 import { _returnError } from "@/app/api/_error";
+import { isDiscordSnowflake } from "@/utils/params";
 
 export type DiscordUserSlugs = {
   user_id: string,
@@ -19,10 +20,10 @@ export async function GET(
 ) {
   // route slug
   const { user_id } = await params;
-  const searchParams = request.nextUrl.searchParams;
-  const state: GeneralPurposeState = JSON.parse(searchParams.get('state') ?? '{}');
-  console.log(`[discord/user] user_id:`, user_id);
-  console.log(`[discord/user] state:`, state);
+  if (!isDiscordSnowflake(user_id)) {
+    return _returnError(`Invalid user_id`);
+  }
+  // console.log(`[discord/user] user_id:`, user_id);
 
   // //----------------------------------------
   // // Step 1: get Client Credentials Grant
@@ -79,7 +80,7 @@ export async function GET(
   } catch (error) {
     return _returnError(`/users error`, error as Error);
   }
-  console.log(`[discord/user] user data:`, user_data);
+  // console.log(`[discord/user] user data:`, user_data);
   const userName: string = user_data.username;;
   const avatar: string = user_data.avatar;
   const avatar_url = (avatar ? `https://cdn.discordapp.com/avatars/${user_id}/${avatar}.png` : '');

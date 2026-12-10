@@ -8,15 +8,17 @@ import { constants } from "@underware/pistols-sdk/pistols/gen";
 import { emit_player_social_link } from "@/pistols/contractCalls";
 import { generate_salt } from "@/app/api/controller/salt";
 import { _returnError } from "@/app/api/_error";
+import { parseJsonParam } from "@/utils/params";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const code: string = searchParams.get('code') ?? '';
-  const state: GeneralPurposeState = JSON.parse(searchParams.get('state') ?? '{}');
+  const state: GeneralPurposeState | null = parseJsonParam<GeneralPurposeState>(searchParams.get('state'));
   // console.log(`[discord/oauth] code:`, code);
   // console.log(`[discord/oauth] state:`, state);
 
   if (!code) return _returnError(`Missing code`);
+  if (!state) return _returnError(`Invalid state`);
   if (!state?.chainId) return _returnError(`Missing state.chainId`);
   if (!state?.playerAddress) return _returnError(`Missing state.playerAddress`);
   if (!state?.salt) return _returnError(`Missing state.salt`);
@@ -103,14 +105,19 @@ export async function GET(request: NextRequest) {
   //--------------------------------------
   // Step 4: emit player social link event
   //
-  await emit_player_social_link(
-    state.chainId as ChainId,
-    constants.SocialPlatform.Discord,
-    state.playerAddress,
-    userName,
-    userId,
-    avatar,
-  );
+  try {
+    await emit_player_social_link(
+      state.chainId as ChainId,
+      constants.SocialPlatform.Discord,
+      state.playerAddress,
+      userName,
+      userId,
+      avatar,
+    );
+  } catch (error) {
+    console.error(`[discord/oauth] emit_player_social_link() error:`, state.playerAddress, error);
+    return _returnError(`Social link transaction error`, error as Error);
+  }
 
   if (state.redirectUrl) {
     return redirect(state.redirectUrl)
