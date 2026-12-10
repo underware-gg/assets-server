@@ -1,0 +1,168 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hashes and salts (must match game clients) > CommitMoveMessage typed data and hash 1`] = `
+{
+  "domain": {
+    "chainId": "SN_MAIN",
+    "name": "Underware_gg",
+    "revision": "1",
+    "version": "1.0.0",
+  },
+  "message": {
+    "duelId": "0x521",
+    "duelistId": "0x16",
+  },
+  "primaryType": "Message",
+  "types": {
+    "Message": [
+      {
+        "name": "duelId",
+        "type": "felt",
+      },
+      {
+        "name": "duelistId",
+        "type": "felt",
+      },
+    ],
+    "StarknetDomain": [
+      {
+        "name": "name",
+        "type": "shortstring",
+      },
+      {
+        "name": "version",
+        "type": "shortstring",
+      },
+      {
+        "name": "chainId",
+        "type": "shortstring",
+      },
+      {
+        "name": "revision",
+        "type": "shortstring",
+      },
+    ],
+  },
+}
+`;
+
+exports[`hashes and salts (must match game clients) > CommitMoveMessage typed data and hash 2`] = `
+{
+  "big_ids": "0x5d253b6525b890672e74250bc4c882af5c2264b43bfacc08c17725826647901",
+  "main_a": "0x2a93b993e02c3103266d6b28d9cee6a99656e093316028612c05d98840218ce",
+  "main_b": "0x6493251c44ec221fa16a84873750392e0f025c6657219ae146ac09beef1a87c",
+  "sepolia_b": "0x25d96bf0ec745c214079a5c1ea44f4592ee706d79bc3e016a836b3f980664f5",
+}
+`;
+
+exports[`hashes and salts (must match game clients) > Discord link message hash 1`] = `
+{
+  "main": "0x4150ed9e026673db659e814fc091cb483601a74afc71ecd4643e4295c9d7331",
+  "sepolia": "0x3110f5e6b460ced6fa54163b04e8c4b7c6d43773a642410ec4b524df3550ee7",
+}
+`;
+
+exports[`hashes and salts (must match game clients) > bot player addresses 1`] = `
+{
+  "main": "0x05d9c9168e6bf86f250a813d38ad5a95c67cb3ca42ab93411a184c9c731fa69a",
+  "sepolia": "0x05d9c9168e6bf86f250a813d38ad5a95c67cb3ca42ab93411a184c9c731fa69a",
+}
+`;
+
+exports[`hashes and salts (must match game clients) > moves hash and restore 1`] = `
+{
+  "a": 271912442173078334360197800979348580654n,
+  "b": 220271785266533421213653667099895276691n,
+  "bot": 262488887684151110264684188751590455570n,
+  "short": 15451745454736606232n,
+}
+`;
+
+exports[`hashes and salts (must match game clients) > poseidon and server salts 1`] = `1330163329880897963929329415144033128916878238201091319571200413658610585730n`;
+
+exports[`hashes and salts (must match game clients) > poseidon and server salts 2`] = `
+{
+  "salt_commit": 2300520033156172475051022594234956858182353289087806907749743198826826253354n,
+  "salt_link": 1068768412911191709758363644562941658433452443788482844709174042851907855552n,
+}
+`;
+
+exports[`hashes and salts (must match game clients) > starknet domains 1`] = `
+{
+  "main": {
+    "chainId": "SN_MAIN",
+    "name": "Underware_gg",
+    "revision": "1",
+    "version": "1.0.0",
+  },
+  "sepolia": {
+    "chainId": "SN_SEPOLIA",
+    "name": "Underware_gg",
+    "revision": "1",
+    "version": "1.0.0",
+  },
+}
+`;
+
+exports[`on-chain calls (real DojoProvider, network stubbed) > read: get_duel_deck sends starknet_call and parses the deck 1`] = `
+{
+  "block_id": "latest",
+  "request": {
+    "calldata": [
+      "0x521",
+    ],
+    "contract_address": "0x2c6a7c98a9dea8322b51018eef7be99ebedd209cebdaacb9f4c5bbf661c1cc9",
+    "entry_point_selector": "0x2f4c70cd72152113d0307292c6dcae16285bdd98c4a1f0cc335d3fdf04c3454",
+  },
+}
+`;
+
+exports[`on-chain calls (real DojoProvider, network stubbed) > write: reveal_moves and emit_player_social_link produce the same calls 1`] = `
+[
+  {
+    "calls": [
+      {
+        "calldata": [
+          "22",
+          "1313",
+          "291",
+          "4",
+          "5",
+          "3",
+          "2",
+          "1",
+        ],
+        "contractAddress": "0x2c6a7c98a9dea8322b51018eef7be99ebedd209cebdaacb9f4c5bbf661c1cc9",
+        "entrypoint": "reveal_moves",
+      },
+    ],
+    "details": {
+      "version": 3,
+    },
+  },
+  {
+    "calls": [
+      {
+        "calldata": [
+          "1",
+          "3353844257235124925573382629261102992028433843221166170064905711558609000773",
+          "0x0",
+          "0x6475656c697374",
+          "0x7",
+          "0x0",
+          "0x11d76e8b6401000",
+          "0x8",
+          "0x0",
+          "0x616263",
+          "0x3",
+        ],
+        "contractAddress": "0x32b34bd76a2eff13fafa0d9ba8d05a9bafac8e6210f28f4ae1ab7465ee47176",
+        "entrypoint": "emit_player_social_link",
+      },
+    ],
+    "details": {
+      "version": 3,
+    },
+  },
+]
+`;

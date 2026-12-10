@@ -1,0 +1,4 @@
+# Supply-chain protection: never install a package version published
+# less than 7 days ago (value in minutes). Explicitly configured, so pnpm
+# enforces it strictly: resolution fails instead of installing a newer version.
+minimumReleaseAge: 10080

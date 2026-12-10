@@ -1,4 +1,9 @@
 import { beforeEach, vi } from 'vitest'
+import { config as starknetConfig } from 'starknet'
+
+// starknet binds the real fetch at import time; route its providers through
+// the (stubbed) global fetch so tests can never reach a real RPC
+starknetConfig.set('fetch', ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init)) as typeof fetch)
 
 beforeEach(() => {
   // no test may touch the network unless it stubs fetch explicitly
