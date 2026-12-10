@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBigIntId, parseIntParam } from '@/utils/params'
+import { isDiscordSnowflake, parseBigIntId, parseIntParam, parseJsonParam } from '@/utils/params'
 
 describe('parseBigIntId', () => {
   it.each([
@@ -39,4 +39,14 @@ describe('parseIntParam', () => {
     expect(parseIntParam('nope', 7)).toBe(7)
     expect(parseIntParam(null, 7)).toBe(7)
   })
+})
+
+describe('isDiscordSnowflake', () => {
+  it.each(['80351110224678912', '1', '18446744073709551615'])('%j is valid', (v) => expect(isDiscordSnowflake(v)).toBe(true))
+  it.each([null, undefined, '', 'abc', '-1', '1.0', '../x', '1'.repeat(21), ' 1'])('%j is invalid', (v) => expect(isDiscordSnowflake(v as string)).toBe(false))
+})
+
+describe('parseJsonParam', () => {
+  it('parses objects', () => expect(parseJsonParam('{"a":1}')).toEqual({ a: 1 }))
+  it.each([null, '', '{nope', '42', '"str"', 'null', '[1]'])('rejects %j', (v) => expect(parseJsonParam(v as string)).toBeNull())
 })
