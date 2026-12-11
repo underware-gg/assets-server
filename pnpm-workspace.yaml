@@ -2,3 +2,11 @@
 # less than 7 days ago (value in minutes). Explicitly configured, so pnpm
 # enforces it strictly: resolution fails instead of installing a newer version.
 minimumReleaseAge: 10080
+# Our own packages are published by us: install new versions immediately.
+minimumReleaseAgeExclude:
+  - "@underware/*"
+
+# One starknet.js for the whole tree: @dojoengine/core 2.0 pins exactly 10.0.2,
+# and works with 10.8.0 (pistols-sdk 1.4.1 requires 10.8.0).
+overrides:
+  starknet: 10.8.0

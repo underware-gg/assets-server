@@ -4,7 +4,8 @@
 // or sent on-chain (transaction calls, RPC requests). They must not change across
 // dependency upgrades (starknet, @dojoengine/core, pistols-sdk), or reveals and
 // social links break for players. Snapshots were recorded on starknet 8.5.4 +
-// @dojoengine/core 1.8.0 + pistols-sdk 1.3.12.
+// @dojoengine/core 1.8.0 + pistols-sdk 1.3.12, and hold on starknet 10.8.0 +
+// @dojoengine/core 2.0.0 + pistols-sdk 1.4.1 (calldata compared as felt values).
 // Never update these snapshots casually: a diff means on-chain/client incompatibility.
 //
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +128,12 @@ describe('on-chain calls (real DojoProvider, network stubbed)', () => {
         new (await import('starknet')).CairoCustomEnum({ Discord: {} }) as any, ADDRESS_B, 'duelist', '80351110224678912', 'abc',
       ),
     ], 'pistols', { version: 3 } as any)
-    expect(executed).toMatchSnapshot()
+    // compare felt values, not their formatting: starknet 10 serializes felts as decimal
+    // strings where starknet 8 used hex (same values on-chain, verified when re-recorded)
+    const normalized = (executed as { calls: { calldata: string[] }[] }[]).map((tx) => ({
+      ...tx,
+      calls: tx.calls.map((call) => ({ ...call, calldata: call.calldata.map((felt) => BigInt(felt).toString()) })),
+    }))
+    expect(normalized).toMatchSnapshot()
   })
 })

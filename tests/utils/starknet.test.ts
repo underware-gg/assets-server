@@ -7,23 +7,24 @@ const loadModule = async (env: Record<string, string> = {}) => {
   return import('@/utils/starknet')
 }
 
-describe('getCartridgeRpcUrl', () => {
-  it('returns the Cartridge RPC per chain', async () => {
-    const { getCartridgeRpcUrl } = await loadModule()
-    expect(getCartridgeRpcUrl('SN_MAIN')).toMatch(/^https:\/\/api\.cartridge\.gg\/x\/starknet\/mainnet\/rpc\//)
-    expect(getCartridgeRpcUrl('SN_SEPOLIA')).toMatch(/^https:\/\/api\.cartridge\.gg\/x\/starknet\/sepolia\/rpc\//)
-    expect(getCartridgeRpcUrl('KATANA_LOCAL')).toBe('http://127.0.0.1:5050')
+describe('getRpcUrl', () => {
+  it('returns the default RPC per chain', async () => {
+    const { getRpcUrl } = await loadModule()
+    // pistols-sdk public defaults (deployments set RPC_URL)
+    expect(getRpcUrl('SN_MAIN')).toBe('https://api.cartridge.gg/x/starknet/mainnet/rpc/v0_10')
+    expect(getRpcUrl('SN_SEPOLIA')).toBe('https://api.cartridge.gg/x/starknet/sepolia/rpc/v0_10')
+    expect(getRpcUrl('KATANA_LOCAL')).toBe('http://127.0.0.1:5050')
   })
 
   it('lets RPC_URL override mainnet only', async () => {
-    const { getCartridgeRpcUrl } = await loadModule({ RPC_URL: 'https://my.rpc' })
-    expect(getCartridgeRpcUrl('SN_MAIN')).toBe('https://my.rpc')
-    expect(getCartridgeRpcUrl('SN_SEPOLIA')).not.toBe('https://my.rpc')
+    const { getRpcUrl } = await loadModule({ RPC_URL: 'https://my.rpc' })
+    expect(getRpcUrl('SN_MAIN')).toBe('https://my.rpc')
+    expect(getRpcUrl('SN_SEPOLIA')).not.toBe('https://my.rpc')
   })
 
   it('throws on unknown chains', async () => {
-    const { getCartridgeRpcUrl, makeRpcProvider } = await loadModule()
-    expect(() => getCartridgeRpcUrl('SN_GOERLI')).toThrow('Invalid chainId')
+    const { getRpcUrl, makeRpcProvider } = await loadModule()
+    expect(() => getRpcUrl('SN_GOERLI')).toThrow('Invalid chainId')
     expect(() => makeRpcProvider('')).toThrow('Invalid chainId')
   })
 })

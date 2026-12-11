@@ -19,12 +19,21 @@ describe('getConfig', () => {
     expect(main.sqlUrl).not.toBe(sepolia.sqlUrl)
   })
 
-  it('applies RPC_URL / SLOT_NAME env overrides to mainnet', async () => {
-    const { getConfig } = await loadModule({ RPC_URL: 'https://override.rpc', SLOT_NAME: 'my-slot' })
+  it('applies RPC_URL / TORII_URL env overrides to mainnet, deriving /sql', async () => {
+    const { getConfig } = await loadModule({ RPC_URL: 'https://override.rpc', TORII_URL: 'https://torii.example' })
     const main = getConfig(ChainId.SN_MAIN)
-    expect(JSON.stringify(main)).toContain('https://override.rpc')
-    expect(JSON.stringify(main)).toContain('my-slot')
-    expect(JSON.stringify(getConfig(ChainId.SN_SEPOLIA))).not.toContain('https://override.rpc')
+    expect(main.rpcUrl).toBe('https://override.rpc')
+    expect(main.toriiUrl).toBe('https://torii.example')
+    expect(main.sqlUrl).toBe('https://torii.example/sql')
+    expect(main.graphqlUrl).toBe('https://torii.example/graphql')
+    const sepolia = getConfig(ChainId.SN_SEPOLIA)
+    expect(sepolia.rpcUrl).not.toBe('https://override.rpc')
+    expect(sepolia.toriiUrl).not.toBe('https://torii.example')
+  })
+
+  it('SLOT_NAME is ignored (slot instances are deprecated)', async () => {
+    const { getConfig } = await loadModule({ SLOT_NAME: 'my-slot' })
+    expect(JSON.stringify(getConfig(ChainId.SN_MAIN))).not.toContain('my-slot')
   })
 })
 

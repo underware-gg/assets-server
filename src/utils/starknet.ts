@@ -1,25 +1,23 @@
 import { Account, RpcProvider, Signer } from 'starknet';
+import { NetworkId, getNetworkConfig } from '@underware/pistols-sdk/pistols/config';
 import * as ENV from '@/pistols/env';
 
-export function getCartridgeRpcUrl(chainId: string): string {
-  let nodeUrl = '';
+//
+// RPC url per chain: RPC_URL from env on mainnet, otherwise the pistols-sdk default
+//
+export function getRpcUrl(chainId: string): string {
   if (chainId === 'SN_MAIN') {
-    nodeUrl = ENV.RPC_URL || 'https://api.cartridge.gg/x/starknet/mainnet/rpc/v0_8'
+    return getNetworkConfig(NetworkId.MAINNET, ENV).rpcUrl;
   } else if (chainId === 'SN_SEPOLIA') {
-    nodeUrl = 'https://api.cartridge.gg/x/starknet/sepolia/rpc/v0_8'
-    // nodeUrl = 'https://api.cartridge.gg/x/starknet/sepolia/rpc/v0_8/rpc/v7_0'
-    // nodeUrl = 'https://starknet-sepolia.public.blastapi.io/rpc/v0_7'
+    return getNetworkConfig(NetworkId.SEPOLIA).rpcUrl;
   } else if (chainId === 'KATANA_LOCAL') {
-    nodeUrl = 'http://127.0.0.1:5050'
-  } else {
-    throw new Error('Invalid chainId')
+    return 'http://127.0.0.1:5050';
   }
-  // console.log(`[getCartridgeRpcUrl] nodeUrl:`, nodeUrl);
-  return nodeUrl;
+  throw new Error('Invalid chainId');
 }
 
 export function makeRpcProvider(chainId: string): RpcProvider {
-  const nodeUrl = getCartridgeRpcUrl(chainId);
+  const nodeUrl = getRpcUrl(chainId);
   return new RpcProvider({ nodeUrl });
 }
 

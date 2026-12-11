@@ -11,7 +11,7 @@ Underware Assets Server: a Next.js 15 (App Router) app deployed on Vercel at `as
 
 ## Commands
 
-Package manager is **pnpm**. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`: pnpm refuses package versions published less than 7 days ago, and fails a frozen install if the lockfile contains one. Pick versions at least 7 days old when upgrading.
+Package manager is **pnpm**. `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`: pnpm refuses package versions published less than 7 days ago, and fails a frozen install if the lockfile contains one. Pick versions at least 7 days old when upgrading. Our own `@underware/*` packages are exempt (`minimumReleaseAgeExclude`).
 
 ```bash
 pnpm dev     # next dev (Turbopack is the default in Next 16)
@@ -28,7 +28,7 @@ Tests live in `tests/` (mirroring `src/`) and call route handlers directly with 
 ## Architecture
 
 ### Game logic lives in `@underware/pistols-sdk`
-Nearly all game types, constants, network configs, manifests, typed-message helpers, token SVG renderers and Torii SQL helpers come from `@underware/pistols-sdk` (subpaths: `/pistols/config`, `/pistols/gen`, `/pistols/tokens`, `/pistols`, `/starknet`, `/utils`). This repo is mostly glue around it. Bumping the SDK version (`up: pistols-sdk x.y.z` commits) is the usual way game changes reach this server. The SDK's peer dependencies pin the chain stack, so `starknet` (8.x), `@dojoengine/core` (1.8.0), `@cartridge/controller` (0.10.7) and `@starknet-react/chains` (imported by the SDK at runtime) stay on the SDK's versions until the SDK itself is upgraded (starknet 10 / dojo 2 / `@starknet-start` are planned there first). `tests/compat/` snapshots salts, typed-message hashes, move hashes and exact on-chain calldata: a snapshot diff after an upgrade means client or on-chain incompatibility, so never update those snapshots casually. TypeScript stays on 6.x: `eslint-config-next` needs the TypeScript 6 compiler API.
+Nearly all game types, constants, network configs, manifests, typed-message helpers, token SVG renderers and Torii SQL helpers come from `@underware/pistols-sdk` (subpaths: `/pistols/config`, `/pistols/gen`, `/pistols/tokens`, `/pistols`, `/starknet`, `/utils`). This repo is mostly glue around it. Bumping the SDK version (`up: pistols-sdk x.y.z` commits) is the usual way game changes reach this server. The SDK's peer dependencies pin the chain stack: `starknet` 10.8.0 (forced over `@dojoengine/core` 2.0's exact 10.0.2 pin by `overrides:` in `pnpm-workspace.yaml`), `@dojoengine/core` 2.0.0 and `@cartridge/controller` 0.14.2. Its other peers (`@starknet-start/*`, React, …) are installed by pnpm automatically. In starknet 10, `Account` no longer extends `Provider`: read receipts with `dojoProvider.provider.waitForTransaction`. `tests/compat/` snapshots salts, typed-message hashes, move hashes and exact on-chain calldata (compared as felt values: starknet 10 serializes decimal, 8 serialized hex); a snapshot diff after an upgrade means client or on-chain incompatibility, so never update those snapshots casually. TypeScript stays on 6.x: `eslint-config-next` needs the TypeScript 6 compiler API.
 
 ### Server-side salt (the central secret)
 `src/app/api/controller/salt.ts` derives a salt as `poseidon(address, messageHash, SALT_PRIVATE_KEY)`. Several flows depend on it being deterministic:
@@ -39,8 +39,8 @@ Nearly all game types, constants, network configs, manifests, typed-message help
 Changing `SALT_PRIVATE_KEY` or the typed-message shapes breaks the reveal of every in-flight duel.
 
 ### Chain access
-- `src/utils/starknet.ts`: RPC URL per `chainId` (`SN_MAIN`, which `RPC_URL` can override; `SN_SEPOLIA`; `KATANA_LOCAL`), and the signer account from `STARKNET_ACCOUNT`/`STARKNET_KEY`.
-- `src/pistols/config.ts`: `getConfig(chainId)` gives the `DojoNetworkConfig` (mainnet takes overrides from `src/pistols/env.ts`: `SLOT_NAME`, `RPC_URL`), and `makeDojoProvider(chainId)` builds a `DojoProvider` and `world` from the SDK manifest.
+- `src/utils/starknet.ts`: `getRpcUrl(chainId)` from the SDK network config (`SN_MAIN` takes `RPC_URL` from env; `SN_SEPOLIA`; `KATANA_LOCAL`), and the signer account from `STARKNET_ACCOUNT`/`STARKNET_KEY`.
+- `src/pistols/config.ts`: `getConfig(chainId)` gives the `DojoNetworkConfig` (mainnet takes overrides from `src/pistols/env.ts`: `RPC_URL`, `TORII_URL`; Torii's `/sql` and `/graphql` derive from `TORII_URL`), and `makeDojoProvider(chainId)` builds a `DojoProvider` and `world` from the SDK manifest.
 - `src/pistols/contractCalls.ts`: all on-chain reads and writes (`world.game.*`, `world.bot_player.*`, `world.community.*`), executed through `dojoProvider.execute(..., NAMESPACE, { version: 3 })`.
 - Routes pick the chain from the `chain_id` query param, which defaults to `SN_MAIN`.
 
@@ -52,4 +52,5 @@ Changing `SALT_PRIVATE_KEY` or the typed-message shapes breaks the reveal of eve
 - Asset paths that moved stay reachable through permanent redirects in `next.config.ts`. Add one there when relocating a file in `public/` that is already referenced on-chain or by clients.
 
 ### Environment variables
-Set in `.env` (gitignored) or on Vercel: `SALT_PRIVATE_KEY`, `REVEAL_DUELS_ONCHAIN`, `SLOT_NAME`, `RPC_URL`, `STARKNET_ACCOUNT`, `STARKNET_KEY`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URL`, `DISCORD_BOT_TOKEN`.
+See `.env.example`. The SDK's RPC/Torii defaults are public illustrative URLs, so deployments must set `RPC_URL` and `TORII_URL`. Our own RPC and Torii URLs are private: env and Vercel settings only, never in committed files. `SLOT_NAME` is deprecated (Cartridge slots are no longer used).
+Set in `.env` (gitignored) or on Vercel: `SALT_PRIVATE_KEY`, `REVEAL_DUELS_ONCHAIN`, `RPC_URL`, `TORII_URL`, `STARKNET_ACCOUNT`, `STARKNET_KEY`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URL`, `DISCORD_BOT_TOKEN`.

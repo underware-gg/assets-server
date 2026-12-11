@@ -13,8 +13,8 @@ const fake = vi.hoisted(() => ({
 }))
 vi.mock('@/pistols/config', () => ({
   makeDojoProvider: vi.fn(() => ({
-    dojoProvider: { execute: fake.execute },
-    account: { waitForTransaction: fake.waitForTransaction },
+    dojoProvider: { execute: fake.execute, provider: { waitForTransaction: fake.waitForTransaction } },
+    account: {},
     world: {
       game: { getDuelDeck: fake.getDuelDeck, buildRevealMovesCalldata: fake.buildRevealMovesCalldata },
       bot_player: { makeSalt: fake.makeSalt },

@@ -56,7 +56,8 @@ export async function emit_player_social_link(
   ]
   const tx = await dojoProvider.execute(account, calls, NAMESPACE, _details);
   // console.log(`[emit_player_social_link] tx:`, tx);
-  const _receipt = await account.waitForTransaction(tx.transaction_hash, { retryInterval: 200 })
+  // starknet 10: Account no longer extends Provider
+  const _receipt = await dojoProvider.provider.waitForTransaction(tx.transaction_hash, { retryInterval: 200 })
   // console.log(`[emit_player_social_link] receipt:`, _receipt);
   return true;
 }
@@ -78,7 +79,8 @@ export async function reveal_moves(
   // console.log(`[PROVIDER]`, dojoProvider.provider);
   const tx = await dojoProvider.execute(account, calls, NAMESPACE, _details);
   // console.log(`[reveal_moves] tx:`, tx);
-  const _receipt = await account.waitForTransaction(tx.transaction_hash, { retryInterval: 200 })
+  // starknet 10: Account no longer extends Provider
+  const _receipt = await dojoProvider.provider.waitForTransaction(tx.transaction_hash, { retryInterval: 200 })
   // console.log(`[reveal_moves] receipt:`, _receipt);
   return true;
 }

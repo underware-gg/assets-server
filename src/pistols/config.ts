@@ -1,5 +1,5 @@
 import { Account } from 'starknet';
-import { getCartridgeRpcUrl } from '@/utils/starknet';
+import { getRpcUrl } from '@/utils/starknet';
 import { DojoProvider } from '@dojoengine/core';
 import { ChainId, NetworkId, getManifest, DojoNetworkConfig, getNetworkConfig } from "@underware/pistols-sdk/pistols/config";
 import { contracts } from '@underware/pistols-sdk/pistols/gen';
@@ -21,7 +21,7 @@ export const getConfig = (chainId: ChainId): DojoNetworkConfig => {
 //
 export function makeDojoProvider(chainId: ChainId) {
   const manifest = getManifest({ chainId });
-  const nodeUrl = getCartridgeRpcUrl(chainId);
+  const nodeUrl = getRpcUrl(chainId);
   const dojoProvider = new DojoProvider(manifest, nodeUrl)
   const account: Account = makeStarknetAccount(dojoProvider.provider);
   const world = contracts.setupWorld(dojoProvider);
